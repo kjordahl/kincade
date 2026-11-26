@@ -202,7 +202,7 @@ def _no_english_labels(text):
     appear."""
     return not any(
         t == "Index"
-        or t.startswith(("birth:", "death:", "Chart ", "Created ", "Page 1 of"))
+        or t.startswith(("born:", "died:", "Chart ", "Created ", "Page 1 of"))
         for t in text
     )
 
@@ -448,7 +448,7 @@ def test_a_custom_language_changes_every_place_it_is_used(tmp_path):
         ged("0 @I1@ INDI", "1 NAME Pat /Doe/", "1 BIRT", "2 DATE BEF 1 JAN 1917")
     )
     text = drawn(render(tree, "I1", lang=custom, show_ids=True))
-    assert "birth: before the 1st Jan 1917" in text
+    assert "born: before the 1st Jan 1917" in text
     # the record_id template and the index.reference template
     assert "#I1" in text
     assert any(t.startswith("DOE, Pat #I1") and t.endswith(", 1:1") for t in text)
@@ -458,7 +458,7 @@ def test_a_custom_language_changes_every_place_it_is_used(tmp_path):
         ged("0 @I1@ INDI", "1 NAME Deb /Doe/", "1 BIRT", "2 DATE FROM 8 JAN 1920")
     )
     rewrite_text = drawn(render(rewrite_tree, "I1", lang=custom, index=False))
-    assert "birth: from8 Jan 1920" in rewrite_text
+    assert "born: from8 Jan 1920" in rewrite_text
 
     # a place too long to fit is cut with the language's own ellipsis ("~")
     long_place = (

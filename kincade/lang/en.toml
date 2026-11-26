@@ -130,7 +130,7 @@ foster = "(foster)"
 # Partner paired with the initial pedigree root's marriage.
 spouse = "spouse:"
 # Box label for the birth date.
-birth = "birth:"
+birth = "born:"
 
 # Box label for the birth place. Empty: the place is indented to start under the
 # date on the line above.
@@ -143,7 +143,7 @@ marriage = "marriage:"
 marriage_place = ""
 
 # Box label for the death date.
-death = "death:"
+death = "died:"
 
 # Box label for the death place.
 death_place = ""

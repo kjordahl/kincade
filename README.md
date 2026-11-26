@@ -418,7 +418,7 @@ uv run kincade family.ged --root I12 --lang ~/my-wording.toml
 
 | Language | `--lang` | Pedigree title | Box labels |
 |---|---|---|---|
-| English | `en` | Cascading Pedigree | birth: marriage: death:, places indented under the dates |
+| English | `en` | Cascading Pedigree | born: marriage: died:, places indented under the dates |
 | German | `de` | Ahnentafel | geb. verh. gest., in … |
 | Spanish | `es` | Árbol de antepasados | n. matr. f., en … |
 | French | `fr` | Arbre d’ascendance | naiss. mar. déc., à … |

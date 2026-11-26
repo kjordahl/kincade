@@ -17,6 +17,7 @@ from .model import (
     Day,
     Event,
     Family,
+    Name,
     ParentLink,
     Person,
     Tree,
@@ -441,11 +442,24 @@ class _Names(TypedDict):
     suffix: str
 
 
-def _person_names(node: _Node) -> _Names:
-    """Names from the NAME payload (primary); NPFX/NSFX only add what the payload does
-    not already carry.
+def _display_name(rec: _Node) -> Name | None:
+    """The first NAME whose TYPE is "Display Name" (any case or spacing), if any."""
+    name = next(
+        (
+            c
+            for c in rec.children
+            if c.tag == "NAME" and squash(_sub(c, "TYPE")).casefold() == "display name"
+        ),
+        None,
+    )
+    return Name(**_person_names(rec, name)) if name else None
+
+
+def _person_names(node: _Node, name: _Node | None = None) -> _Names:
+    """Names from the NAME payload (the first NAME, the primary, unless `name` is
+    given); NPFX/NSFX only add what the payload does not already carry.
     """
-    name = _first(node, "NAME")
+    name = name or _first(node, "NAME")
     value = name.value if name else ""
     m = re.fullmatch(r"(.*?)/(.*)/(.*)", value, re.DOTALL) or re.fullmatch(
         r"(.*?)/(.*)()", value, re.DOTALL
@@ -591,6 +605,7 @@ def _build_tree(records: list[_Node]) -> Tree:
                 burials=[_event(c) for c in rec.children if c.tag == "BURI"],
                 cremations=[_event(c) for c in rec.children if c.tag == "CREM"],
                 emigration=_first_event(rec, "EMIG"),
+                display=_display_name(rec),
                 parents=_parent_links(rec, chil_lines),
                 families=[_id(c.value) for c in rec.children if c.tag == "FAMS"],
             )

@@ -913,7 +913,7 @@ def test_no_shorten_places_only_truncates():
     assert len(on) == len(off)
     changed = [(a, b) for a, b in zip(on, off, strict=True) if a != b]
     assert changed and all(b.endswith("…") for _, b in changed)
-    truncated = "Springfield, Greene County, Northern Missouri, W…"
+    truncated = "Springfield, Greene County, Northern Missouri, We…"
     assert next(t for t in off if t.startswith("Springfield")) == truncated
 
 
@@ -1324,7 +1324,7 @@ def test_the_blank_chart_matches_a_filled_chart(pedigree):
 
     # labels sit where a filled box's labels sit, below an empty name line
     ours_runs, real_runs = runs(ours), runs(real)
-    for label in ("birth:", "spouse:", "marriage:", "death:"):
+    for label in ("born:", "spouse:", "marriage:", "died:"):
         want = {
             (r.x, r.y)
             for r in real_runs
@@ -1452,7 +1452,7 @@ def test_a_box_lines_up_its_dates_and_places():
     assert len(values) == 6
     # dad's box (box 2): the labels on the values' baselines
     dad = [r for r in page if r.text.endswith(":") and r.y in {v.y for v in values}]
-    assert [r.text for r in dad] == ["birth:", "marriage:", "death:"]
+    assert [r.text for r in dad] == ["born:", "marriage:", "died:"]
     assert len({r.x for r in dad}) == 1
     assert len({r.x for r in values}) == 1
     marriage = next(r for r in dad if r.text == "marriage:")
@@ -1493,10 +1493,10 @@ def test_emigration_dates():
     text = drawn(on)
     dad = text.index("Dad DOE")
     assert text[dad + 1 : dad + 5] == [
-        "birth:",
+        "born:",
         "marriage: 1925",
         "emigration: 16 Apr 1923",
-        "death: 1950",
+        "died: 1950",
     ]
     # set in the bold serif, label and date; the other lines stay in the serif
     bold = {r.text for r in runs(on) if r.font == "Times-Bold"}
@@ -1570,3 +1570,71 @@ def test_a_box_number_prefix(pedigree):
     longest = render_charts(pedigree, large_print=True, prefix="Line-")
     one = next(r for r in runs(longest) if r.text == "Line-1")
     assert one.scale == 0.5 and 0 < one.x < kincade.pdf.NUMBER_EDGE
+
+
+def test_display_name_with_emigration():
+    """A person with a "Display Name" NAME and an emigration record is headed by the
+    display name; the birth name follows the born label, above the birth date. That
+    box grows by less than a line, and its lines set closer. Without an emigration record, or
+    without a display name, the box is unchanged."""
+
+    def tree(*dad_extra, display="Display Name"):
+        return read_gedcom(
+            ged(
+                "0 @I1@ INDI",
+                "1 NAME Kid /Doe/",
+                "1 FAMC @F1@",
+                "1 FAMS @F2@",
+                "0 @I2@ INDI",
+                "1 NAME Knud /Haugen/",
+                "2 TYPE birth",
+                "1 NAME Knut /Knutson/",
+                f"2 TYPE {display}",
+                "1 BIRT",
+                "2 DATE 17 NOV 1820",
+                "2 PLAC Hol, Norway",
+                *dad_extra,
+                "0 @I3@ INDI",
+                "1 NAME Sue /Roe/",
+                "1 NAME Susan /Roe/",
+                "2 TYPE Display Name",
+                "1 EMIG",
+                "2 DATE 1900",
+                "1 FAMS @F2@",
+                "0 @F1@ FAM",
+                "1 HUSB @I2@",
+                "1 CHIL @I1@",
+                "0 @F2@ FAM",
+                "1 HUSB @I1@",
+                "1 WIFE @I3@",
+            )
+        )
+
+    plain = tree()
+    assert plain.people["I2"].display == kincade.model.Name("Knut", "Knutson")
+    emigrated = tree("1 EMIG", "2 DATE 7 JUN 1889")
+    for opts in ({}, {"emigration": True}):
+        on = render_charts(emigrated, generations=3, **opts)
+        text = drawn(on)
+        assert "Knud HAUGEN" not in text[: text.index("Knut KNUTSON")]
+        dad = text.index("Knut KNUTSON")
+        assert text[dad + 1 : dad + 4] == [
+            "born: Knud HAUGEN",
+            "17 Nov 1820",
+            "Hol, Norway",
+        ]
+        # only the dad's box grows, by TALL_BOX_EXTRA, downward
+        undisplayed = tree("1 EMIG", "2 DATE 7 JUN 1889", display="aka")
+        base = rectangles(render_charts(undisplayed, generations=3, **opts), "B*")
+        extra = kincade.pdf.TALL_BOX_EXTRA
+        grown = [
+            (x, y, w, h + extra) if i == 1 else (x, y, w, h)
+            for i, (x, y, w, h) in enumerate(base)
+        ]
+        assert rectangles(on, "B*") == grown
+        # the spouse line is still drawn as the spouse, not as a detail line
+        assert "spouse: Susan ROE" in joined_rows(text)
+    # no emigration record: the birth name heads the box as before
+    text = drawn(render_charts(plain, generations=3))
+    dad = text.index("Knud HAUGEN")
+    assert text[dad + 1] == "born: 17 Nov 1820" and "Knut KNUTSON" not in text

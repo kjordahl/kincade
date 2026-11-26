@@ -294,6 +294,16 @@ class ParentLink:
         _check("ParentLink.mother", self.mother, RELATIONSHIPS)
 
 
+@dataclass(frozen=True)
+class Name:
+    """The parts of a name, as a Person holds its primary name."""
+
+    given: str = ""
+    surname: str = ""
+    prefix: str = ""
+    suffix: str = ""
+
+
 @dataclass
 class Person:
     """A person's name, events and family links, keyed by their record ID."""
@@ -312,6 +322,10 @@ class Person:
     burials: list[Event] = field(default_factory=list)
     cremations: list[Event] = field(default_factory=list)
     emigration: Event | None = None  # the first emigration record (EMIG), if any
+    # The first NAME whose TYPE is "Display Name", if any. A box draws it as the main
+    # name of a person who has an emigration record, with the primary (birth) name
+    # in the birth lines.
+    display: Name | None = None
     parents: list[ParentLink] = field(default_factory=list)  # in source order
     # the families where the person is a parent, in order
     families: list[str] = field(default_factory=list)

@@ -165,7 +165,7 @@ def test_a_tree_built_in_code_renders_in_one_call():
     text = drawn(pdf)
     assert "Dayton PELL" in text and "Bob PELL" in text and "Ann GRAY" in text
     assert "Cy PELL" not in text  # birth mode: the step/adopted family is not drawn
-    assert "birth: 2 Apr 1850" in text and "Reno, NV" in text
+    assert "born: 2 Apr 1850" in text and "Reno, NV" in text
     assert "marriage: 1848" in text and "Elko, NV" in text
     assert (
         "christening: 1800" in text

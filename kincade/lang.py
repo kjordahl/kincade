@@ -81,12 +81,12 @@ DEFAULT_STRINGS: dict[str, Any] = {
     # neither parent is available. Birth and other relationships give no note.
     "relationship": {"adopted": "(adopted)", "foster": "(foster)"},
     "labels": {
-        "birth": "birth:",
+        "birth": "born:",
         "birth_place": "",
         "spouse": "spouse:",
         "marriage": "marriage:",
         "marriage_place": "",
-        "death": "death:",
+        "death": "died:",
         "death_place": "",
         "christening": "christening:",
         "christening_place": "",

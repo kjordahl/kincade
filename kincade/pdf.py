@@ -15,7 +15,7 @@ import unicodedata
 import warnings
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Literal, NamedTuple
@@ -632,7 +632,7 @@ TITLE_BASELINE, TITLE_SIZE = 32, 16
 LABEL_BASELINE, LABEL_SIZE = 35, 9
 RULE_Y, RULE_WIDTH = 38, 1.0
 SUBTITLE_BASELINE, SUBTITLE_SIZE = 46, 8
-CHART_LINE_WIDTH = 0.25  # box outlines and connectors
+CHART_LINE_WIDTH = 0.5  # box outlines and connectors
 # the right column (boxes 8-15, or 4-7 in large print) spans from here down to the
 # layout's bottom edge
 Y_TOP = 42.0
@@ -839,6 +839,9 @@ class PageGeom:
     # True (--emigration, when someone drawn has an emigration date): every box has a
     # row for it
     emigration: bool = False
+    # the boxes of this chart that hold a birth-name line (see _box_lines): each is
+    # TALL_BOX_EXTRA taller, set per chart
+    tall: frozenset[int] = frozenset()
 
     def h(self, pos: int) -> float:
         """The height of a box, including the initial root's spouse row. A family
@@ -846,6 +849,7 @@ class PageGeom:
         if pos == 1 and self.root_height is not None:
             return self.root_height
         extra = self.leading if pos == 1 and self.root_spouse else 0.0
+        extra += TALL_BOX_EXTRA * self.scale if pos in self.tall else 0.0
         return box_height(pos, self.scale, self.marriages, self.emigration) + extra
 
     @property
@@ -1122,7 +1126,8 @@ class BoxLine(NamedTuple):
     label; value is the drawable value, "" when it is empty or hidden for privacy;
     is_place marks a place line, which the place shortening may shorten; note is the
     relationship note after the name (see --adoptive-parents), on the name line only;
-    bold sets the line in the bold serif (the emigration line).
+    bold sets the line in the bold serif (the emigration line); spouse marks the
+    initial root's spouse line.
     """
 
     label: str
@@ -1130,6 +1135,7 @@ class BoxLine(NamedTuple):
     is_place: bool
     note: str = ""
     bold: bool = False
+    spouse: bool = False
 
     @property
     def text(self) -> str:
@@ -1224,16 +1230,36 @@ def _box_lines(doc: _Doc, chart: Chart, pos: int) -> list[BoxLine]:
         if hide or relationship == "birth"
         else fonts.clean(drawable_strings["relationship"][relationship])
     )
+    # A person with a display name and an emigration record (uses_display_name) is
+    # headed by the display name; the birth name opens the birth lines, beside the
+    # birth label, and the date follows on its own line, unlabeled.
+    shown = p.display if uses_display_name(p) and not hide else None
     name = (
         drawable_strings["living_name"]
         if hide
-        else fonts.clean(display_name(p, opts.preserve_case, doc.rules))
+        else fonts.clean(
+            display_name(
+                replace(p, **asdict(shown)) if shown else p,
+                opts.preserve_case,
+                doc.rules,
+            )
+        )
     )
     lines = [BoxLine(name, "", False, note)]
-    lines += [
-        row(labels[birth_key], format_date(birth.date, drawable_strings), hide),
-        row(labels[birth_key + "_place"], birth.place, hide, place=True),
-    ]
+    if shown:
+        lines += [
+            row(
+                labels[birth_key],
+                display_name(p, opts.preserve_case, doc.rules),
+                False,
+            ),
+            row("", format_date(birth.date, drawable_strings), hide),
+        ]
+    else:
+        lines.append(
+            row(labels[birth_key], format_date(birth.date, drawable_strings), hide)
+        )
+    lines.append(row(labels[birth_key + "_place"], birth.place, hide, place=True))
     if initial_root:
         spouse_id = (
             fam.mother
@@ -1246,11 +1272,17 @@ def _box_lines(doc: _Doc, chart: Chart, pos: int) -> list[BoxLine]:
         spouse_name = (
             drawable_strings["living_name"]
             if opts.exclude_private and is_living(spouse_id)
-            else display_name(spouse, opts.preserve_case, doc.rules)
+            else display_name(
+                replace(spouse, **asdict(spouse.display))  # type: ignore[arg-type]
+                if uses_display_name(spouse)
+                else spouse,
+                opts.preserve_case,
+                doc.rules,
+            )
             if spouse
             else ""
         )
-        lines.append(row(labels["spouse"], spouse_name, False))
+        lines.append(row(labels["spouse"], spouse_name, False)._replace(spouse=True))
     if opts.marriages and has_marriage_lines(pos):
         # a known person with no recorded marriage leaves the marriage line empty; an
         # unknown ancestor's box keeps the label to fill in, and a hidden marriage keeps
@@ -1466,6 +1498,11 @@ def _draw_spouse_line(
         draw_text(c, x + prefix_width, y, name, fonts.sans, name_size, name_scale)
 
 
+# How much taller a box with a birth-name line is (see _box_lines), less than a line:
+# its lines also set a little closer (see _draw_box_text)
+TALL_BOX_EXTRA = 4
+
+
 def _draw_box_text(c: canvas.Canvas, doc: _Doc, chart: Chart, pos: int) -> None:
     """A box's lines and record ID, its number, and the number of the chart its ancestry
     continues on.
@@ -1491,7 +1528,9 @@ def _draw_box_text(c: canvas.Canvas, doc: _Doc, chart: Chart, pos: int) -> None:
         text_width(record, fonts.sans, geom.id_size) + geom.id_gap if record else 0
     )
     lines = _box_lines(doc, chart, pos)
-    spouse_row = 3 if pos == 1 and geom.root_spouse else -1
+    spouse_row = next(
+        (i for i, line in enumerate(lines) if line.spouse and geom.root_spouse), -1
+    )
     x = x0 + geom.inset_left
     # The detail lines' labels sit at the left and their values (dates and places) all
     # start in one column, just right of the box's widest label, but no farther than
@@ -1512,11 +1551,16 @@ def _draw_box_text(c: canvas.Canvas, doc: _Doc, chart: Chart, pos: int) -> None:
         ),
         geom.text_w / 2,
     )
+    # A box with more detail lines than its height holds (a birth-name line, see
+    # _box_lines) sets them closer: the gap under the name and the leading shrink
+    # alike, keeping the bottom padding.
+    span = geom.detail_gap + geom.leading * (len(lines) - 2)
+    tighten = min(1.0, (h - geom.name_base - geom.bottom_pad) / span)
     for i, line in enumerate(lines):
         base = geom.y(
             top
             + geom.name_base
-            + (geom.detail_gap + geom.leading * (i - 1) if i else 0)
+            + ((geom.detail_gap + geom.leading * (i - 1)) * tighten if i else 0)
         )
         if i == spouse_row:
             _draw_spouse_line(c, doc, line, x, base)
@@ -1803,6 +1847,15 @@ def _draw_chart(
     """One chart page. `blank` is the sheet render_blank makes: an empty chart without
     its 'Chart N' label."""
     layout: FamilyLayout | None = None
+    tall = frozenset(
+        pos
+        for pos, pid in chart.slots.items()
+        if pid
+        and uses_display_name(doc.tree.people.get(pid))
+        and not (doc.opts.exclude_private and doc.is_living(pid))
+    )
+    if tall:
+        doc = replace(doc, geom=replace(doc.geom, tall=tall))
     if chart.family:
         # The children's box fills the band where an ordinary chart has its root.
         layout = family_layout(doc.geom, len(chart.children))
@@ -2323,6 +2376,12 @@ def render_pdf(
     "adoptive" exactly when adoptive_parents is on. A chart that differs, or no chart
     at all, is a ValueError."""
     return _draw_document(charts, tree, options or Options()).pdf
+
+
+def uses_display_name(p: Person | None) -> bool:
+    """Whether a box shows a person under their display name (Person.display): only
+    when they have one and an emigration record."""
+    return p is not None and p.display is not None and p.emigration is not None
 
 
 def _any_emigration(

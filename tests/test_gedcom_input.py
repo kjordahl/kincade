@@ -104,7 +104,7 @@ def test_a_gedcom_5_5_1_file_with_quirks(quirks):
     assert quirks.people["I1"].birth.date == Date("about", Day(1764))
     # DEAT BET. 1622 - 1632 prints as a range
     text = drawn(render_charts(quirks, "I1", generations=1))
-    assert "death: 1622-1632" in text
+    assert "died: 1622-1632" in text
     # an individual-level MARR is ignored, as are custom tags and SUBM
     assert not [t for t in text if t.startswith("marriage: 1 Jan 1800")]
     assert len(quirks.people) == 11 and len(quirks.families) == 3
@@ -187,7 +187,7 @@ def test_a_gedcom_7_file():
         )
     )
     text = drawn(render_charts(tree, "I1", generations=2, index=False))
-    assert "birth: 5 January (year unknown)" in text and not any(
+    assert "born: 5 January (year unknown)" in text and not any(
         t.startswith("chr.") for t in text
     )
     assert "marriage: spring" in text

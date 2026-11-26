@@ -157,7 +157,7 @@ def test_private_pdfs_hide_the_living(pedigree):
         assert hidden not in pdf, hidden
     # only William's (dead) birth and death places remain
     assert pdf.count(b"Akron, Ohio") == 2
-    assert b"(birth:)" in pdf and b"(marriage:)" in pdf  # labels stay
+    assert b"(born:)" in pdf and b"(marriage:)" in pdf  # labels stay
     assert b"(3 Mar 1950)" in pdf  # John is dead: shown
     assert b"(1 Jun 1900)" in pdf
     assert b"ASHFORD, Jane" not in pdf  # living people are omitted from the index
@@ -622,11 +622,11 @@ def test_person_living_overrides_the_estimate():
     # Bob's birth, death, and marriage (a living spouse) must not be drawn.
     for value in ("1800", "1870", "1820", "Dayton"):
         assert all(value not in line for line in text), value
-    assert "birth: 1990" in text and "PELL, Ann (b. 1990), 1-1" in text
+    assert "born: 1990" in text and "PELL, Ann (b. 1990), 1-1" in text
     assert "Ann PELL" in text and "Bob PELL" not in text
     assert "Living" in text
     assert not any("PELL, Bob" in line for line in text)  # omitted from the index
-    assert "birth:" in text and "marriage:" in text  # labels stay
+    assert "born:" in text and "marriage:" in text  # labels stay
 
     # it also decides the index order and index years
     order_tree = with_living(

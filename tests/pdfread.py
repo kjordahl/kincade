@@ -172,7 +172,7 @@ def runs(pdf):
     return [run for page in pages(pdf) for run in page]
 
 
-# Every box label of the bundled languages ("birth:", "geb.", ...). A box draws its
+# Every box label of the bundled languages ("born:", "geb.", ...). A box draws its
 # label and its value as two runs, the value in a column right of the label.
 BOX_LABELS = {
     label
@@ -184,7 +184,7 @@ BOX_LABELS = {
 
 def drawn(pdf):
     """The strings the PDF draws, in order, with a box line read as one string: a box
-    label and the value drawn beside it give "label value" ("birth: 1 Jan 1900")."""
+    label and the value drawn beside it give "label value" ("born: 1 Jan 1900")."""
     out = []
     for page in pages(pdf):
         label = None
