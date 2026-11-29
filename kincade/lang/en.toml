@@ -159,20 +159,24 @@ cremation = "cremation:"
 cremation_place = ""
 
 # Box label for the emigration date (--emigration); its place is not drawn.
-emigration = "emigration:"
+emigration = "emigrated:"
 
 [dates]
+# Each word goes before the date, unless it has {date}, which it then wraps:
+# before = "{date}*" prints "18 Apr 1808*". The range dash takes no {date}.
+
 # GEDCOM ABT, ABOUT, CA, CIRCA and ~ (approximately).
 about = "abt"
 
 # GEDCOM EST (estimated).
-estimated = "est"
+estimated = "about"
 
 # GEDCOM CAL (calculated).
-calculated = "cal"
+calculated = "about"
 
-# GEDCOM BEF and BEFORE.
-before = "bef"
+# GEDCOM BEF and BEFORE: the date marked with an asterisk (typically a baptism date
+# standing in for a birth; explain the mark in the chart's caption).
+before = "{date}*"
 
 # GEDCOM AFT and AFTER.
 after = "aft"

@@ -20,7 +20,7 @@ ROWS = [
     (
         "BEF. 6 SEP 1730",
         ("2 DATE BEF. 6 SEP 1730",),
-        "bef 6 Sep 1730",
+        "6 Sep 1730*",
         1730,
         False,
         False,

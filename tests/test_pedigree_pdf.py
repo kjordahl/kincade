@@ -1495,17 +1495,17 @@ def test_emigration_dates():
     assert text[dad + 1 : dad + 5] == [
         "born:",
         "marriage: 1925",
-        "emigration: 16 Apr 1923",
+        "emigrated: 16 Apr 1923",
         "died: 1950",
     ]
     # set in the bold serif, label and date; the other lines stay in the serif
     bold = {r.text for r in runs(on) if r.font == "Times-Bold"}
-    assert bold == {"emigration:", "16 Apr 1923"}
+    assert bold == {"emigrated:", "16 Apr 1923"}
     assert "Bergen, Norway" not in text and not any(
-        t.startswith("emigration:") for t in drawn(off)
+        t.startswith("emigrated:") for t in drawn(off)
     )
     # the kid (box 1) has none and skips the line; the empty boxes 3-7 keep the label
-    assert text.count("emigration:") == 5
+    assert text.count("emigrated:") == 5
     # every box is a line taller
     taller = [h for *_, h in rectangles(on, "B*")]
     assert taller == [h + kincade.pdf.LEADING for *_, h in rectangles(off, "B*")]
@@ -1527,7 +1527,7 @@ def test_emigration_dates():
         render_charts(living_kid, generations=2, exclude_private=True), "B*"
     )
     assert "2001" not in " ".join(drawn(hidden))
-    assert "emigration: 2001" in drawn(
+    assert "emigrated: 2001" in drawn(
         render_charts(living_kid, generations=2, emigration=True)
     )
 

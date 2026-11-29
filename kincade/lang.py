@@ -95,13 +95,14 @@ DEFAULT_STRINGS: dict[str, Any] = {
         "cremation": "cremation:",
         "cremation_place": "",
         # the emigration date (--emigration): the date only, after the marriage
-        "emigration": "emigration:",
+        "emigration": "emigrated:",
     },
     "dates": {
+        # a word goes before the date, or wraps it where it has {date}
         "about": "abt",
-        "estimated": "est",
-        "calculated": "cal",
-        "before": "bef",
+        "estimated": "about",
+        "calculated": "about",
+        "before": "{date}*",
         "after": "aft",
         "from": "from",
         "to": "to",
@@ -146,6 +147,9 @@ _YEARS_FIELDS: dict[str, tuple[str, ...]] = {
     "died_only": ("died",),
 }
 
+# the date words a full date may word its own way; each may wrap the date as {date}
+_WITH_DAY_KEYS = ("about", "estimated", "calculated", "before", "after", "from", "to")
+
 # The placeholders each leaf of DEFAULT_STRINGS may use
 # (a test keeps this in step with DEFAULT_STRINGS)
 PLACEHOLDERS: dict[str, tuple[str, ...]] = {
@@ -179,7 +183,10 @@ PLACEHOLDERS: dict[str, tuple[str, ...]] = {
     "index.reference": ("chart", "pos"),
     **{f"relationship.{key}": () for key in DEFAULT_STRINGS["relationship"]},
     **{f"labels.{key}": () for key in DEFAULT_STRINGS["labels"]},
-    **{f"dates.{key}": () for key in DEFAULT_STRINGS["dates"]},
+    **{
+        f"dates.{key}": ("date",) if key in _WITH_DAY_KEYS else ()
+        for key in DEFAULT_STRINGS["dates"]
+    },
     **{
         f"years.{key}": _YEARS_FIELDS.get(key, ("y",))
         for key in DEFAULT_STRINGS["years"]
@@ -474,10 +481,6 @@ def _check_after_z(source: str, path: str, value: Any, base: Any) -> list[str]:
     return letters
 
 
-# the date words a full date may word its own way
-_WITH_DAY_KEYS = ("about", "estimated", "calculated", "before", "after", "from", "to")
-
-
 def _check_with_day(source: str, path: str, value: Any, base: Any) -> dict[str, str]:
     if not isinstance(value, Mapping):
         raise LangError(
@@ -492,7 +495,7 @@ def _check_with_day(source: str, path: str, value: Any, base: Any) -> dict[str, 
             )
         if not isinstance(text, str) or not text.strip():
             raise LangError(f"{source}: {path}.{key} must be non-empty text")
-        _check_text(source, f"{path}.{key}", text, ())
+        _check_text(source, f"{path}.{key}", text, ("date",))
         out[key] = text
     return out
 
@@ -727,9 +730,10 @@ def day_number(day: int, strings: Mapping[str, Any]) -> str:
 def format_date(date: Date | None, strings: Mapping[str, Any] = DEFAULT_STRINGS) -> str:
     """A date as display text in the language of `strings`: the date's own `text` when
     it has one, else its structure in the language's words (abt, est, bef, aft, from,
-    to, and the dash between the two ends of a range). Before a date with a day, a word
-    in the language's with_day table replaces its plain form; the rewrite table's
-    phrases are then replaced. "" for no date.
+    to, and the dash between the two ends of a range). A word goes before the date, or
+    wraps it where it has {date} (English before = "{date}*"). Before a date with a
+    day, a word in the language's with_day table replaces its plain form; the rewrite
+    table's phrases are then replaced. "" for no date.
     """
     if date is None:
         return ""
@@ -745,8 +749,20 @@ def format_date(date: Date | None, strings: Mapping[str, Any] = DEFAULT_STRINGS)
     ]
     first = date.start or date.end
     lead = words["with_day"] if first and first.day is not None else {}
-    text = "".join(lead.get(key, words[key]) + " " for key in keys if key)
-    return _rewrite(text + words["range"].join(ends), words["rewrite"])
+    text = words["range"].join(ends)
+    prefix = ""
+    for key in filter(None, keys):
+        word = lead.get(key, words[key])
+        if _has_date_field(word):
+            text = fill(word, ("date",), {"date": text})
+        else:
+            prefix += word + " "
+    return _rewrite(prefix + text, words["rewrite"])
+
+
+def _has_date_field(word: str) -> bool:
+    """Whether a date word wraps the date ({date}) instead of going before it."""
+    return any(m.group(1) == "date" for m in _TEMPLATE_TOKEN.finditer(word))
 
 
 def _rewrite(text: str, phrases: Mapping[str, str]) -> str:

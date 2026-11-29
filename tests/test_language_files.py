@@ -180,7 +180,7 @@ DATE_READINGS = {
         "13 Jan 1917",
         "1 Mar 1800",
         "abt 1755",
-        "bef 3 Mar 1990",
+        "3 Mar 1990*",
         "from 1622",
         "1622-1632",
         "from 8 Mar 1910",
@@ -352,6 +352,27 @@ def _check_bad_sort_or_dates(tmp_path):
     with pytest.raises(kincade.lang.LangError) as e:
         kincade.lang.load_strings(lang_file(tmp_path, '[dates]\nwith_day = "x"\n'))
     assert "dates.with_day" in str(e.value)
+    with pytest.raises(kincade.lang.LangError) as e:
+        kincade.lang.load_strings(lang_file(tmp_path, '[dates]\nrange = "{date}"\n'))
+    assert "dates.range" in str(e.value)
+
+
+def test_a_date_word_goes_before_the_date_or_wraps_it():
+    """English estimated and calculated dates read "about"; a before date is marked
+    with an asterisk. A {date} word wraps the date, in with_day too."""
+    en = kincade.lang.load_strings(None)
+    for raw, expected in [
+        ("EST 1821", "about 1821"),
+        ("CAL 1821", "about 1821"),
+        ("BEF 18 APR 1808", "18 Apr 1808*"),
+        ("BEF 1808", "1808*"),
+    ]:
+        assert kincade.lang.format_date(parse_date(raw), en) == expected, raw
+    mine = kincade.lang.load_strings(
+        None, {"dates": {"after": "[{date}]", "with_day": {"after": "({date})"}}}
+    )
+    assert kincade.lang.format_date(parse_date("AFT 1900"), mine) == "[1900]"
+    assert kincade.lang.format_date(parse_date("AFT 3 MAR 1900"), mine) == "(3 Mar 1900)"
 
 
 BAD_LANGUAGE_FILES = {
