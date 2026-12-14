@@ -97,6 +97,30 @@ def test_render_family_and_index():
     assert r.startswith(b"%PDF")
 
 
+def test_no_died_line_without_a_death_record():
+    """On a family chart, a known person with no death record (possibly living) has no
+    died lines; a death record with no date and a stand-in burial keep their labels,
+    as do the unknown ancestors' empty boxes."""
+    from pdfread import drawn
+
+    t = make_tree(1)
+    t.people["dad"].death = Event()  # DEAT Y: died, date unknown
+    t.people["gf1"].burials = [ev(1950)]
+    text = drawn(
+        render_family(t, "F", Options(fonts="base14", compress=False, index=False))
+    )
+    boxes: dict[str, list[str]] = {}
+    for line in text[text.index("dad") :]:
+        if line in t.people or line.isdigit():
+            key = line
+        boxes.setdefault(key, []).append(line)
+    assert "died:" in boxes["dad"]
+    assert "burial: 1950" in boxes["gf1"]
+    for pid in ("mom", "gm1", "gf2", "gm2"):
+        assert "died:" not in boxes[pid], pid
+    assert all("died:" in boxes[str(n)] for n in range(7, 15))
+
+
 @pytest.mark.parametrize("large", [False, True])
 def test_layout_capacity(large):
     geom = page_geom("letter", large)

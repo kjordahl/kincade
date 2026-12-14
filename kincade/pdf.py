@@ -1306,6 +1306,10 @@ def _box_lines(doc: _Doc, chart: Chart, pos: int) -> list[BoxLine]:
                 labels["emigration"], format_date(emigrated, drawable_strings), hide
             )
             lines.append(emigration._replace(bold=True))
+    if chart.family and pid and not hide and p.death is None and death_key == "death":
+        # on a family chart, a known person with no death record (or stand-in) may be
+        # living, so the box leaves out the died lines rather than draw them empty
+        return lines
     lines += [
         row(labels[death_key], format_date(death.date, drawable_strings), hide),
         row(labels[death_key + "_place"], death.place, hide, place=True),
